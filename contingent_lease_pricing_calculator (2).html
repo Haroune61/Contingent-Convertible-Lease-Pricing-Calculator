@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contingent Lease Pricing Calculator — LDC · LCC · DCLCP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Libre+Baskerville:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ─── Design tokens ─── */
+  :root {
+    --font-sans:  'DM Sans', sans-serif;
+    --font-serif: 'Libre Baskerville', serif;
+    --font-mono:  'IBM Plex Mono', monospace;
+    --border-radius-sm: 4px;
+    --border-radius-md: 8px;
+    --border-radius-lg: 14px;
+
+    /* Palette — refined slate-gold */
+    --navy:       #0f1b2d;
+    --slate:      #1e2d42;
+    --slate-mid:  #2a3f5a;
+    --border:     #2e4060;
+    --border-lt:  #3a506e;
+    --gold:       #c9a84c;
+    --gold-lt:    #f0d17a;
+    --teal:       #2aab8f;
+    --rose:       #d85a30;
+    --sky:        #5ba3d9;
+    --text-1:     #e8ecf1;
+    --text-2:     #a0b0c4;
+    --text-3:     #637a95;
+    --bg-card:    rgba(30,45,66,.7);
+    --bg-input:   rgba(15,27,45,.8);
+    --bg-warn:    rgba(200,90,40,.12);
+    --text-warn:  #e8905e;
+    --shadow:     0 4px 28px rgba(0,0,0,.45);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--navy);
+    color: var(--text-1);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(91,163,217,.09) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(201,168,76,.06) 0%, transparent 70%);
+  }
+
+  /* ─── Page shell ─── */
+  .page { max-width: 1020px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+
+  /* ─── Header ─── */
+  .header { margin-bottom: 2.5rem; padding-bottom: 1.8rem; border-bottom: 1px solid var(--border); }
+  .header-top { display: flex; align-items: flex-start; gap: 1.2rem; margin-bottom: .9rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(201,168,76,.14); color: var(--gold-lt);
+    border: 1px solid rgba(201,168,76,.3); border-radius: 20px;
+    font-size: 11px; font-weight: 500; padding: 4px 11px; letter-spacing: .04em;
+    white-space: nowrap; margin-top: 4px;
+  }
+  .header h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.35rem, 3vw, 1.85rem);
+    font-weight: 700; color: var(--text-1); line-height: 1.2;
+  }
+  .header p {
+    font-size: 13.5px; color: var(--text-2); line-height: 1.65;
+    max-width: 760px; margin-bottom: .7rem;
+  }
+  .model-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .9rem; }
+  .mpill {
+    font-size: 12px; padding: 4px 12px; border-radius: 20px; font-weight: 500;
+    border: 1px solid;
+  }
+  .mpill-ldc  { background: rgba(91,163,217,.1);  color: var(--sky);  border-color: rgba(91,163,217,.3); }
+  .mpill-lcc  { background: rgba(42,171,143,.1);  color: var(--teal); border-color: rgba(42,171,143,.3); }
+  .mpill-dc   { background: rgba(201,168,76,.1);  color: var(--gold); border-color: rgba(201,168,76,.3); }
+
+  /* ─── Tabs ─── */
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.8rem; flex-wrap: wrap; }
+  .tab {
+    padding: 9px 20px; border: 1px solid var(--border-lt); border-radius: var(--border-radius-md);
+    cursor: pointer; font-size: 13px; font-weight: 500;
+    background: var(--bg-card); color: var(--text-2);
+    transition: all .18s; user-select: none;
+  }
+  .tab:hover { border-color: var(--gold); color: var(--gold-lt); }
+  .tab.active { background: rgba(201,168,76,.15); color: var(--gold-lt); border-color: var(--gold); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ─── Section title ─── */
+  .section-title {
+    font-size: 10.5px; font-weight: 600; color: var(--text-3);
+    text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px;
+  }
+
+  /* ─── Parameter grid ─── */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 1.4rem; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--text-2); font-weight: 500; }
+  .field input {
+    width: 100%; height: 38px; padding: 0 12px;
+    border: 1px solid var(--border-lt); border-radius: var(--border-radius-sm);
+    background: var(--bg-input); color: var(--text-1);
+    font-size: 14px; font-family: var(--font-mono);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,168,76,.15); }
+  .field .hint { font-size: 11px; color: var(--text-3); line-height: 1.4; }
+
+  /* ─── Buttons row ─── */
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.4rem; align-items: center; }
+  .calc-btn {
+    padding: 10px 26px; background: var(--gold); color: #0f1b2d;
+    border: none; border-radius: var(--border-radius-md);
+    font-size: 13.5px; font-weight: 600; cursor: pointer; transition: opacity .15s, transform .1s;
+    font-family: var(--font-sans);
+  }
+  .calc-btn:hover { opacity: .88; transform: translateY(-1px); }
+  .calc-btn:active { transform: translateY(0); }
+  .reset-btn {
+    padding: 10px 18px; background: transparent; color: var(--text-3);
+    border: 1px solid var(--border-lt); border-radius: var(--border-radius-md);
+    font-size: 13px; cursor: pointer; transition: all .15s;
+    font-family: var(--font-sans);
+  }
+  .reset-btn:hover { border-color: var(--text-2); color: var(--text-2); }
+  .export-btn {
+    padding: 10px 18px; background: transparent; color: var(--teal);
+    border: 1px solid rgba(42,171,143,.35); border-radius: var(--border-radius-md);
+    font-size: 13px; cursor: pointer; transition: all .15s; margin-left: auto;
+    font-family: var(--font-sans);
+  }
+  .export-btn:hover { background: rgba(42,171,143,.1); }
+
+  /* ─── Warning ─── */
+  .warn {
+    font-size: 12.5px; color: var(--text-warn); background: var(--bg-warn);
+    padding: 9px 14px; border-radius: var(--border-radius-sm);
+    border-left: 3px solid var(--rose); margin-bottom: 1rem; display: none;
+  }
+
+  /* ─── Results grid ─── */
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 1.4rem; }
+  .metric {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--border-radius-md); padding: 14px 16px;
+    backdrop-filter: blur(4px);
+  }
+  .metric .mlabel { font-size: 11px; color: var(--text-3); margin-bottom: 6px; font-weight: 500; }
+  .metric .mval   { font-size: 21px; font-weight: 500; color: var(--gold-lt); font-family: var(--font-mono); }
+  .metric .msub   { font-size: 10.5px; color: var(--text-3); margin-top: 4px; }
+
+  /* ─── Formula box ─── */
+  .formula-box {
+    background: rgba(15,27,45,.9); border-left: 3px solid var(--sky);
+    border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
+    padding: 13px 18px; margin-bottom: 1rem;
+    font-size: 12.5px; color: var(--text-2); line-height: 1.85;
+    display: none;
+  }
+  .formula-box strong { color: var(--text-1); font-weight: 600; }
+  .formula-box code { font-family: var(--font-mono); font-size: 12px; color: var(--sky); }
+
+  /* ─── Interpretation ─── */
+  .interpret {
+    font-size: 13px; color: var(--text-2); line-height: 1.75;
+    padding: 12px 16px; background: rgba(30,45,66,.4);
+    border-radius: var(--border-radius-sm); margin-bottom: 1rem;
+    display: none; border: 1px solid var(--border);
+  }
+  .interpret strong { color: var(--text-1); font-weight: 600; }
+
+  /* ─── Divider ─── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.6rem 0; }
+
+  /* ─── Chart ─── */
+  .sensitivity { position: relative; width: 100%; height: 260px; }
+
+  /* ─── Footer ─── */
+  .footer {
+    margin-top: 3.5rem; padding-top: 1.2rem;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px; color: var(--text-3); text-align: center; line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ─── Header ─────────────────────────────────────── -->
+  <header class="header" aria-label="Calculator description">
+    <div class="header-top">
+      <div>
+        <h1>Contingent Convertible Lease Pricing Calculator</h1>
+      </div>
+      <span class="badge">⚙ Quantitative Finance</span>
+    </div>
+    <p>
+      Compute and compare fair values of three structural lease models under a
+      geometric Brownian motion framework for the lessee's cash flow.
+      All thresholds are derived from smooth-pasting and value-matching conditions.
+    </p>
+    <div class="model-pills">
+      <span class="mpill mpill-ldc">LDC — Defaultable Lease Contract</span>
+      <span class="mpill mpill-lcc">LCC — Lease Convertible Contract</span>
+      <span class="mpill mpill-dc">DCLCP — Dual Convertible Lease with Call &amp; Put</span>
+    </div>
+  </header>
+
+  <!-- ─── Tabs ────────────────────────────────────────── -->
+  <div class="tabs" role="tablist">
+    <div class="tab active" role="tab" aria-selected="true"  onclick="switchTab('ldc')">LDC — Defaultable Lease</div>
+    <div class="tab"        role="tab" aria-selected="false" onclick="switchTab('lcc')">LCC — Convertible Lease</div>
+    <div class="tab"        role="tab" aria-selected="false" onclick="switchTab('dclcp')">DCLCP — Payback Option</div>
+    <div class="tab"        role="tab" aria-selected="false" onclick="switchTab('compare')">Compare all three</div>
+  </div>
+
+  <!-- ─── LDC PANEL ────────────────────────────────────────── -->
+  <div id="panel-ldc" class="panel active" role="tabpanel">
+    <p class="section-title">Model parameters</p>
+    <div class="grid2">
+      <div class="field"><label for="ldc-x">Cash flow x₀</label><input id="ldc-x" type="number" value="100" step="1"><span class="hint">Current firm cash flow</span></div>
+      <div class="field"><label for="ldc-R">Rental payment Rₜ</label><input id="ldc-R" type="number" value="40" step="1"><span class="hint">Annual lease payment</span></div>
+      <div class="field"><label for="ldc-r">Risk-free rate r (%)</label><input id="ldc-r" type="number" value="5" step="0.1"><span class="hint">Risk-free interest rate</span></div>
+      <div class="field"><label for="ldc-ax">Cash flow drift αₓ (%)</label><input id="ldc-ax" type="number" value="2" step="0.1"><span class="hint">Expected growth rate of x (must be &lt; r)</span></div>
+      <div class="field"><label for="ldc-sx">Volatility σₓ (%)</label><input id="ldc-sx" type="number" value="20" step="0.1"><span class="hint">Cash flow volatility</span></div>
+      <div class="field"><label for="ldc-theta">Growth option θ (%)</label><input id="ldc-theta" type="number" value="30" step="1"><span class="hint">Scale increase upon exercise</span></div>
+      <div class="field"><label for="ldc-tau">Tax rate τ (%)</label><input id="ldc-tau" type="number" value="25" step="1"><span class="hint">Corporate effective tax rate</span></div>
+      <div class="field"><label for="ldc-w">Loss given default w</label><input id="ldc-w" type="number" value="0.4" step="0.01" min="0" max="1"><span class="hint">0 = full recovery, 1 = total loss</span></div>
+      <div class="field"><label for="ldc-s0">Service flow s₀</label><input id="ldc-s0" type="number" value="80" step="1"><span class="hint">Initial asset service flow</span></div>
+      <div class="field"><label for="ldc-as">Service drift αₛ (%)</label><input id="ldc-as" type="number" value="1" step="0.1"><span class="hint">Service flow growth rate</span></div>
+      <div class="field"><label for="ldc-T">Contract maturity T (yrs)</label><input id="ldc-T" type="number" value="5" step="1"><span class="hint">Lease maturity in years</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="calc-btn" onclick="calcLDC()">Calculate LDC values</button>
+      <button class="reset-btn" onclick="resetPanel('ldc')">Reset defaults</button>
+      <button class="export-btn" id="ldc-export" onclick="exportCSV('ldc')" style="display:none">⬇ Export CSV</button>
+    </div>
+    <div id="ldc-warn" class="warn"></div>
+    <div class="results" id="ldc-results" style="display:none">
+      <div class="metric"><div class="mlabel">γ⁻ (negative root)</div><div class="mval" id="ldc-gm">—</div><div class="msub">Quadratic solution</div></div>
+      <div class="metric"><div class="mlabel">Default threshold x_d</div><div class="mval" id="ldc-xd">—</div><div class="msub">Endogenous optimum</div></div>
+      <div class="metric"><div class="mlabel">Lease value L_d(x)</div><div class="mval" id="ldc-Ld">—</div><div class="msub">At current x₀</div></div>
+      <div class="metric"><div class="mlabel">Equity value E_d(x)</div><div class="mval" id="ldc-Ed">—</div><div class="msub">At current x₀</div></div>
+      <div class="metric"><div class="mlabel">Recovery amount</div><div class="mval" id="ldc-rec">—</div><div class="msub">(1−w)·Y(s₀,T)</div></div>
+      <div class="metric"><div class="mlabel">Rental time value Vₜ</div><div class="mval" id="ldc-VT">—</div><div class="msub">PV of lease payments</div></div>
+    </div>
+    <div id="ldc-formula" class="formula-box">
+      <strong>LDC key formulas applied:</strong><br>
+      <code>γ⁻ = [−(αₓ − ½σₓ²) − √((αₓ − ½σₓ²)² + 2σₓ²r)] / σₓ²</code><br>
+      <code>x_d = [γ⁻/(γ⁻−1)] × [(r−αₓ)/r] × [Rₜ/(1+θ)]</code><br>
+      <code>L_d = (Rₜ/r)[1−(x/x_d)^γ⁻] + (1−w)Y(s₀,T)(x/x_d)^γ⁻</code><br>
+      <code>Y(s₀,T) = s₀/(r−αₛ)·[1−e^{−(r−αₛ)T}]</code>
+    </div>
+    <div id="ldc-interp" class="interpret"></div>
+    <hr class="divider">
+    <p class="section-title">Sensitivity: lease value vs. cash flow x</p>
+    <div class="sensitivity"><canvas id="ldc-chart" role="img" aria-label="LDC lease value sensitivity chart"></canvas></div>
+  </div>
+
+  <!-- ─── LCC PANEL ────────────────────────────────────────── -->
+  <div id="panel-lcc" class="panel" role="tabpanel">
+    <p class="section-title">Model parameters</p>
+    <div class="grid2">
+      <div class="field"><label for="lcc-x">Cash flow x₀</label><input id="lcc-x" type="number" value="100" step="1"></div>
+      <div class="field"><label for="lcc-R">Rental payment Rₜ</label><input id="lcc-R" type="number" value="40" step="1"></div>
+      <div class="field"><label for="lcc-r">Risk-free rate r (%)</label><input id="lcc-r" type="number" value="5" step="0.1"></div>
+      <div class="field"><label for="lcc-ax">Cash flow drift αₓ (%)</label><input id="lcc-ax" type="number" value="2" step="0.1"></div>
+      <div class="field"><label for="lcc-sx">Volatility σₓ (%)</label><input id="lcc-sx" type="number" value="20" step="0.1"></div>
+      <div class="field"><label for="lcc-theta">Growth option θ (%)</label><input id="lcc-theta" type="number" value="30" step="1"></div>
+      <div class="field"><label for="lcc-tau">Tax rate τ (%)</label><input id="lcc-tau" type="number" value="25" step="1"></div>
+      <div class="field"><label for="lcc-beta">Conversion rate β</label><input id="lcc-beta" type="number" value="0.5" step="0.01" min="0" max="1"><span class="hint">Equity fraction lessor receives</span></div>
+      <div class="field"><label for="lcc-phi">Regulatory index φ</label><input id="lcc-phi" type="number" value="0.8" step="0.01" min="0.01" max="1"><span class="hint">Capital adequacy standard</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="calc-btn" onclick="calcLCC()">Calculate LCC values</button>
+      <button class="reset-btn" onclick="resetPanel('lcc')">Reset defaults</button>
+      <button class="export-btn" id="lcc-export" onclick="exportCSV('lcc')" style="display:none">⬇ Export CSV</button>
+    </div>
+    <div id="lcc-warn" class="warn"></div>
+    <div class="results" id="lcc-results" style="display:none">
+      <div class="metric"><div class="mlabel">γ⁻ (negative root)</div><div class="mval" id="lcc-gm">—</div></div>
+      <div class="metric"><div class="mlabel">Conversion threshold x_c</div><div class="mval" id="lcc-xc">—</div><div class="msub">Exogenous trigger</div></div>
+      <div class="metric"><div class="mlabel">Firm value V(x_c)</div><div class="mval" id="lcc-Vc">—</div><div class="msub">At conversion point</div></div>
+      <div class="metric"><div class="mlabel">LCC value CL^G(x)</div><div class="mval" id="lcc-CL">—</div><div class="msub">At current x₀</div></div>
+      <div class="metric"><div class="mlabel">Equity before conversion</div><div class="mval" id="lcc-EG">—</div><div class="msub">E^G(x₀)</div></div>
+      <div class="metric"><div class="mlabel">Total firm value V^G</div><div class="mval" id="lcc-VG">—</div><div class="msub">Incl. tax shields</div></div>
+    </div>
+    <div id="lcc-formula" class="formula-box">
+      <strong>LCC key formulas applied:</strong><br>
+      <code>x_c = [(r−αₓ)/r] × [Rₜ/(1−τ)] × [1/((1+θ)φ)]</code><br>
+      <code>CL^G(x) = (Rₜ/r)[1−(x/x_c)^γ⁻] + βV(x_c)(x/x_c)^γ⁻</code><br>
+      <code>β = min(Rₜ/r / V(x_c), 1)</code>
+    </div>
+    <div id="lcc-interp" class="interpret"></div>
+    <hr class="divider">
+    <p class="section-title">LCC value vs. β (conversion rate)</p>
+    <div class="sensitivity"><canvas id="lcc-chart" role="img" aria-label="LCC value sensitivity to conversion rate beta"></canvas></div>
+  </div>
+
+  <!-- ─── DCLCP PANEL ─────────────────────────────────────── -->
+  <div id="panel-dclcp" class="panel" role="tabpanel">
+    <p class="section-title">Model parameters</p>
+    <div class="grid2">
+      <div class="field"><label for="dc-x">Cash flow x₀</label><input id="dc-x" type="number" value="100" step="1"></div>
+      <div class="field"><label for="dc-R">Rental payment Rₜ</label><input id="dc-R" type="number" value="40" step="1"></div>
+      <div class="field"><label for="dc-r">Risk-free rate r (%)</label><input id="dc-r" type="number" value="5" step="0.1"></div>
+      <div class="field"><label for="dc-ax">Cash flow drift αₓ (%)</label><input id="dc-ax" type="number" value="2" step="0.1"></div>
+      <div class="field"><label for="dc-sx">Volatility σₓ (%)</label><input id="dc-sx" type="number" value="20" step="0.1"></div>
+      <div class="field"><label for="dc-theta">Growth option θ (%)</label><input id="dc-theta" type="number" value="30" step="1"></div>
+      <div class="field"><label for="dc-tau">Tax rate τ (%)</label><input id="dc-tau" type="number" value="25" step="1"></div>
+      <div class="field"><label for="dc-beta">Conversion rate β</label><input id="dc-beta" type="number" value="0.6" step="0.01" min="0" max="1"></div>
+      <div class="field"><label for="dc-phi">Regulatory index φ</label><input id="dc-phi" type="number" value="0.8" step="0.01"></div>
+      <div class="field"><label for="dc-MT">Payback price Mₜ</label><input id="dc-MT" type="number" value="50" step="1"><span class="hint">Fixed buyback price at maturity</span></div>
+      <div class="field"><label for="dc-as">Asset return αₛ (%)</label><input id="dc-as" type="number" value="6" step="0.1"><span class="hint">Service flow yield of asset</span></div>
+      <div class="field"><label for="dc-k">WACC k (%)</label><input id="dc-k" type="number" value="8" step="0.1"><span class="hint">Weighted avg cost of capital</span></div>
+      <div class="field"><label for="dc-T">Maturity T (yrs)</label><input id="dc-T" type="number" value="5" step="1"></div>
+      <div class="field"><label for="dc-w">Loss given default w</label><input id="dc-w" type="number" value="0.4" step="0.01" min="0" max="1"></div>
+    </div>
+    <div class="btn-row">
+      <button class="calc-btn" onclick="calcDCLCP()">Calculate DCLCP values</button>
+      <button class="reset-btn" onclick="resetPanel('dclcp')">Reset defaults</button>
+      <button class="export-btn" id="dc-export" onclick="exportCSV('dc')" style="display:none">⬇ Export CSV</button>
+    </div>
+    <div id="dc-warn" class="warn"></div>
+    <div class="results" id="dc-results" style="display:none">
+      <div class="metric"><div class="mlabel">γ⁻</div><div class="mval" id="dc-gm">—</div></div>
+      <div class="metric"><div class="mlabel">Default threshold x_d</div><div class="mval" id="dc-xd">—</div></div>
+      <div class="metric"><div class="mlabel">Conversion threshold x_c</div><div class="mval" id="dc-xc">—</div></div>
+      <div class="metric"><div class="mlabel">Asset market price A_Td</div><div class="mval" id="dc-ATd">—</div><div class="msub">At default time</div></div>
+      <div class="metric"><div class="mlabel">DCLCP — exercise option (π=1)</div><div class="mval" id="dc-CL1">—</div><div class="msub">Convert to equity</div></div>
+      <div class="metric"><div class="mlabel">DCLCP — sell asset (π=0)</div><div class="mval" id="dc-CL0">—</div><div class="msub">Market sale</div></div>
+      <div class="metric"><div class="mlabel">Equity E_DCLCP</div><div class="mval" id="dc-Ed">—</div></div>
+      <div class="metric"><div class="mlabel">Total firm value</div><div class="mval" id="dc-Vt">—</div></div>
+    </div>
+    <div id="dc-formula" class="formula-box">
+      <strong>DCLCP key formulas applied:</strong><br>
+      <code>A_Td = (x₀ · αₛ) / k</code><br>
+      <code>π=1: CL = (Mₜ/(1+r)^T + Rₜ/r)(1−(x/x_d)^γ⁻) + βV(x_c)(x/x_c)^γ⁻</code><br>
+      <code>π=0: CL = (Mₜ/(1+r)^T + Rₜ/r)(1−(x/x_d)^γ⁻) + A_Td(x/x_d)^γ⁻</code>
+    </div>
+    <div id="dc-interp" class="interpret"></div>
+    <hr class="divider">
+    <p class="section-title">DCLCP: exercise vs. sell — value comparison across x</p>
+    <div class="sensitivity"><canvas id="dc-chart" role="img" aria-label="DCLCP value comparison between exercising and selling options"></canvas></div>
+  </div>
+
+  <!-- ─── COMPARE PANEL ─────────────────────────────────────── -->
+  <div id="panel-compare" class="panel" role="tabpanel">
+    <p class="section-title">Shared parameters for comparison</p>
+    <div class="grid2">
+      <div class="field"><label for="cmp-x">Cash flow x₀</label><input id="cmp-x" type="number" value="100" step="1"></div>
+      <div class="field"><label for="cmp-R">Rental payment Rₜ</label><input id="cmp-R" type="number" value="40" step="1"></div>
+      <div class="field"><label for="cmp-r">Risk-free rate r (%)</label><input id="cmp-r" type="number" value="5" step="0.1"></div>
+      <div class="field"><label for="cmp-ax">Cash flow drift αₓ (%)</label><input id="cmp-ax" type="number" value="2" step="0.1"></div>
+      <div class="field"><label for="cmp-sx">Volatility σₓ (%)</label><input id="cmp-sx" type="number" value="20" step="0.1"></div>
+      <div class="field"><label for="cmp-theta">Growth option θ (%)</label><input id="cmp-theta" type="number" value="30" step="1"></div>
+      <div class="field"><label for="cmp-tau">Tax rate τ (%)</label><input id="cmp-tau" type="number" value="25" step="1"></div>
+      <div class="field"><label for="cmp-w">Loss given default w</label><input id="cmp-w" type="number" value="0.4" step="0.01"></div>
+      <div class="field"><label for="cmp-beta">Conversion rate β</label><input id="cmp-beta" type="number" value="0.6" step="0.01"></div>
+      <div class="field"><label for="cmp-phi">Regulatory index φ</label><input id="cmp-phi" type="number" value="0.8" step="0.01"></div>
+      <div class="field"><label for="cmp-MT">Payback price Mₜ</label><input id="cmp-MT" type="number" value="50" step="1"></div>
+      <div class="field"><label for="cmp-as">Asset return αₛ (%)</label><input id="cmp-as" type="number" value="6" step="0.1"></div>
+      <div class="field"><label for="cmp-k">WACC k (%)</label><input id="cmp-k" type="number" value="8" step="0.1"></div>
+      <div class="field"><label for="cmp-s0">Service flow s₀</label><input id="cmp-s0" type="number" value="80" step="1"></div>
+      <div class="field"><label for="cmp-asldc">Service drift αₛ_ldc (%)</label><input id="cmp-asldc" type="number" value="1" step="0.1"></div>
+      <div class="field"><label for="cmp-T">Maturity T (yrs)</label><input id="cmp-T" type="number" value="5" step="1"></div>
+    </div>
+    <div class="btn-row">
+      <button class="calc-btn" onclick="calcCompare()">Compare all three models</button>
+      <button class="reset-btn" onclick="resetPanel('compare')">Reset defaults</button>
+      <button class="export-btn" id="cmp-export" onclick="exportCSV('cmp')" style="display:none">⬇ Export CSV</button>
+    </div>
+    <div id="cmp-warn" class="warn"></div>
+    <div class="results" id="cmp-results" style="display:none">
+      <div class="metric"><div class="mlabel">LDC lease value</div><div class="mval" id="cmp-Ld">—</div><div class="msub">Defaultable lease</div></div>
+      <div class="metric"><div class="mlabel">LCC lease value</div><div class="mval" id="cmp-CL">—</div><div class="msub">Convertible lease</div></div>
+      <div class="metric"><div class="mlabel">DCLCP — exercise</div><div class="mval" id="cmp-DC1">—</div><div class="msub">Convert to equity</div></div>
+      <div class="metric"><div class="mlabel">DCLCP — sell</div><div class="mval" id="cmp-DC0">—</div><div class="msub">Sell on market</div></div>
+      <div class="metric"><div class="mlabel">LDC default threshold</div><div class="mval" id="cmp-xd">—</div></div>
+      <div class="metric"><div class="mlabel">LCC/DCLCP conv. threshold</div><div class="mval" id="cmp-xc">—</div></div>
+    </div>
+    <div id="cmp-interp" class="interpret"></div>
+    <hr class="divider">
+    <p class="section-title">Contract value comparison across cash flow levels</p>
+    <div class="sensitivity" style="height:290px"><canvas id="cmp-chart" role="img" aria-label="Comparison of LDC, LCC and DCLCP lease values across cash flow levels"></canvas></div>
+  </div>
+
+  <footer class="footer">
+    Contingent Lease Pricing Calculator · LDC / LCC / DCLCP structural models ·
+    Results are theoretical model outputs — not investment advice.
+  </footer>
+</div>
+
+<!-- ─── Dependencies ─── -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   DEFAULTS
+══════════════════════════════════════════════════════════════ */
+const DEFAULTS = {
+  ldc: { 'ldc-x':100,'ldc-R':40,'ldc-r':5,'ldc-ax':2,'ldc-sx':20,'ldc-theta':30,'ldc-tau':25,'ldc-w':0.4,'ldc-s0':80,'ldc-as':1,'ldc-T':5 },
+  lcc: { 'lcc-x':100,'lcc-R':40,'lcc-r':5,'lcc-ax':2,'lcc-sx':20,'lcc-theta':30,'lcc-tau':25,'lcc-beta':0.5,'lcc-phi':0.8 },
+  dclcp: { 'dc-x':100,'dc-R':40,'dc-r':5,'dc-ax':2,'dc-sx':20,'dc-theta':30,'dc-tau':25,'dc-beta':0.6,'dc-phi':0.8,'dc-MT':50,'dc-as':6,'dc-k':8,'dc-T':5,'dc-w':0.4 },
+  compare: { 'cmp-x':100,'cmp-R':40,'cmp-r':5,'cmp-ax':2,'cmp-sx':20,'cmp-theta':30,'cmp-tau':25,'cmp-w':0.4,'cmp-beta':0.6,'cmp-phi':0.8,'cmp-MT':50,'cmp-as':6,'cmp-k':8,'cmp-s0':80,'cmp-asldc':1,'cmp-T':5 }
+};
+
+/* Store last results for CSV export */
+const lastResults = {};
+
+/* ══════════════════════════════════════════════════════════════
+   Chart.js global defaults
+══════════════════════════════════════════════════════════════ */
+Chart.defaults.color = '#a0b0c4';
+Chart.defaults.borderColor = '#2e4060';
+Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+
+const charts = {};
+
+/* ══════════════════════════════════════════════════════════════
+   TAB SWITCHING
+══════════════════════════════════════════════════════════════ */
+function switchTab(id) {
+  const ids = ['ldc','lcc','dclcp','compare'];
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ids[i] === id);
+    t.setAttribute('aria-selected', ids[i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RESET DEFAULTS
+══════════════════════════════════════════════════════════════ */
+function resetPanel(panel) {
+  const map = DEFAULTS[panel];
+  if (!map) return;
+  Object.entries(map).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════════════════════ */
+function g(id) { return parseFloat(document.getElementById(id).value); }
+
+function gamma(ax, sx, r) {
+  const a = ax/100, s = sx/100;
+  const disc = Math.pow(a - 0.5*s*s, 2) + 2*s*s*r;
+  if (disc < 0) return null;
+  return (-(a - 0.5*s*s) - Math.sqrt(disc)) / (s*s);
+}
+
+function Y_val(s0, r, as_pct, T) {
+  const a = as_pct/100;
+  if (Math.abs(r - a) < 1e-9) return s0 * T;
+  return s0/(r - a) * (1 - Math.exp(-(r - a)*T));
+}
+
+function firmValue(x, ax, r, tau, theta) {
+  const a = ax/100;
+  if (r <= a) return null;
+  return (1 - tau/100) * (1 + theta/100) * x / (r - a);
+}
+
+function fmtN(v, dec=2) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return v.toFixed(dec);
+}
+
+function showWarn(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.style.display = 'block';
+}
+function hideWarn(id) { document.getElementById(id).style.display = 'none'; }
+
+function makeChart(id, labels, datasets, opts={}) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, labels: { boxWidth: 10, font: { size: 11 }, color: '#a0b0c4' } },
+        tooltip: { backgroundColor: '#1e2d42', titleColor: '#e8ecf1', bodyColor: '#a0b0c4', borderColor: '#3a506e', borderWidth: 1 }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: opts.xLabel || 'Cash flow x', font: { size: 11 }, color: '#637a95' },
+          ticks: { color: '#637a95', maxTicksLimit: 8 },
+          grid: { color: 'rgba(46,64,96,.5)' }
+        },
+        y: {
+          title: { display: true, text: opts.yLabel || 'Value', font: { size: 11 }, color: '#637a95' },
+          ticks: { color: '#637a95' },
+          grid: { color: 'rgba(46,64,96,.5)' }
+        }
+      }
+    }
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CSV EXPORT
+══════════════════════════════════════════════════════════════ */
+function exportCSV(prefix) {
+  const data = lastResults[prefix];
+  if (!data) return;
+  const rows = [['Parameter', 'Value'], ...Object.entries(data)];
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = `lease_${prefix}_results.csv`;
+  a.click();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LDC CALCULATION
+══════════════════════════════════════════════════════════════ */
+function calcLDC() {
+  const x = g('ldc-x'), R = g('ldc-R'), r = g('ldc-r')/100,
+        ax = g('ldc-ax'), sx = g('ldc-sx'), theta = g('ldc-theta'),
+        tau = g('ldc-tau'), w = g('ldc-w'), s0 = g('ldc-s0'),
+        as_v = g('ldc-as'), T = g('ldc-T');
+
+  if (r <= ax/100) { showWarn('ldc-warn','Error: r must be greater than αₓ.'); return; }
+  hideWarn('ldc-warn');
+
+  const gm = gamma(ax, sx, r);
+  if (!gm || gm >= 0) { showWarn('ldc-warn','γ⁻ must be negative — adjust αₓ or σₓ.'); return; }
+
+  const xd  = gm/(gm-1) * (r - ax/100)/r * R/(1 + theta/100);
+  const Y_TD = Y_val(s0, r, as_v, T);
+  const rec  = (1-w)*Y_TD;
+  const VT   = R*(1 - Math.exp(-r*T))/r;
+
+  let Ld, Ed;
+  if (x > xd) {
+    const ratio = Math.pow(x/xd, gm);
+    Ld = R/r*(1 - ratio) + rec*ratio;
+    Ed = (1-tau/100)*((1+theta/100)*x/(r-ax/100) - R/r
+         - ((1+theta/100)*xd/(r-ax/100) - R/r)*ratio);
+  } else {
+    Ld = rec; Ed = 0;
+  }
+
+  document.getElementById('ldc-gm').textContent  = fmtN(gm, 4);
+  document.getElementById('ldc-xd').textContent  = fmtN(xd);
+  document.getElementById('ldc-Ld').textContent  = fmtN(Ld);
+  document.getElementById('ldc-Ed').textContent  = fmtN(Math.max(0, Ed));
+  document.getElementById('ldc-rec').textContent = fmtN(rec);
+  document.getElementById('ldc-VT').textContent  = fmtN(VT);
+  document.getElementById('ldc-results').style.display = 'grid';
+  document.getElementById('ldc-formula').style.display = 'block';
+
+  document.getElementById('ldc-interp').innerHTML =
+    `<strong>Interpretation:</strong> The optimal default threshold x_d = ${fmtN(xd)} is determined endogenously by maximising shareholder equity.
+    At current cash flow x₀ = ${x}, the firm is <strong>${x > xd ? 'solvent (x > x_d)' : 'in default (x ≤ x_d)'}</strong>.
+    The lessor recovers (1−w)·Y = ${fmtN(rec)} in default. Increasing volatility σₓ lowers x_d (shareholders tolerate more risk before defaulting).`;
+  document.getElementById('ldc-interp').style.display = 'block';
+  document.getElementById('ldc-export').style.display = '';
+
+  lastResults['ldc'] = { 'γ⁻': fmtN(gm,4), 'x_d': fmtN(xd), 'L_d(x)': fmtN(Ld),
+    'E_d(x)': fmtN(Math.max(0,Ed)), 'Recovery': fmtN(rec), 'V_T': fmtN(VT) };
+
+  const xs = Array.from({length:40}, (_,i) => Math.max(xd*0.5, xd + (i/39)*(x*2.5 - xd)));
+  const Lds = xs.map(xi => {
+    if (xi <= xd) return rec;
+    const rat = Math.pow(xi/xd, gm);
+    return R/r*(1-rat) + rec*rat;
+  });
+  makeChart('ldc-chart', xs.map(v=>v.toFixed(0)), [{
+    label:'L_d(x)', data:Lds, borderColor:'#5ba3d9', backgroundColor:'rgba(91,163,217,0.08)',
+    tension:0.35, pointRadius:0, fill:true
+  }], { xLabel:'Cash flow x', yLabel:'Lease value' });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LCC CALCULATION
+══════════════════════════════════════════════════════════════ */
+function calcLCC() {
+  const x = g('lcc-x'), R = g('lcc-R'), r = g('lcc-r')/100,
+        ax = g('lcc-ax'), sx = g('lcc-sx'), theta = g('lcc-theta'),
+        tau = g('lcc-tau'), phi = g('lcc-phi');
+
+  if (r <= ax/100) { showWarn('lcc-warn','Error: r must be greater than αₓ.'); return; }
+  hideWarn('lcc-warn');
+
+  const gm = gamma(ax, sx, r);
+  const a  = ax/100;
+  const xc = (r - a)/r * R/(1 - tau/100) / ((1 + theta/100)*phi);
+  const Vc = firmValue(xc, ax, r, tau, theta);
+  if (!Vc) { showWarn('lcc-warn','Cannot compute V(x_c) — check parameters.'); return; }
+
+  const beta  = Math.min(R/r / Vc, 1);
+  const ratio = x > xc ? Math.pow(x/xc, gm) : 1;
+  const CL    = R/r*(1-ratio) + beta*Vc*ratio;
+
+  let EG = 0;
+  if (x > xc) {
+    EG = (1-tau/100)*((1+theta/100)*x/(r-a) - R/r)
+       - ((1-tau/100)*((1+theta/100)*xc/(r-a) - R/r) - (1-beta)*Vc)*ratio;
+  }
+  const VG = firmValue(x, ax, r, tau, theta) + (tau/100*R/r)*(1-(x>xc?Math.pow(x/xc,gm):1));
+
+  document.getElementById('lcc-gm').textContent = fmtN(gm, 4);
+  document.getElementById('lcc-xc').textContent = fmtN(xc);
+  document.getElementById('lcc-Vc').textContent = fmtN(Vc);
+  document.getElementById('lcc-CL').textContent = fmtN(CL);
+  document.getElementById('lcc-EG').textContent = fmtN(Math.max(0, EG));
+  document.getElementById('lcc-VG').textContent = fmtN(VG);
+  document.getElementById('lcc-results').style.display = 'grid';
+  document.getElementById('lcc-formula').style.display = 'block';
+
+  document.getElementById('lcc-interp').innerHTML =
+    `<strong>Interpretation:</strong> Conversion triggers at x_c = ${fmtN(xc)}. Computed β = ${fmtN(beta)}
+    (${beta >= 1 ? '<strong>β = 1: lessor takes full equity</strong> — shareholders are wiped out'
+                 : `lessor receives ${fmtN(beta*100,1)}% of equity`}).
+    Stricter regulatory standards (lower φ) push x_c higher, triggering conversion sooner and reducing risk for the lessor.`;
+  document.getElementById('lcc-interp').style.display = 'block';
+  document.getElementById('lcc-export').style.display = '';
+
+  lastResults['lcc'] = { 'γ⁻': fmtN(gm,4), 'x_c': fmtN(xc), 'V(x_c)': fmtN(Vc),
+    'CL^G': fmtN(CL), 'E^G': fmtN(Math.max(0,EG)), 'V^G': fmtN(VG), 'β (effective)': fmtN(beta) };
+
+  const betas = Array.from({length:30}, (_,i) => i/29);
+  const CLs   = betas.map(b => {
+    const r2 = x > xc ? Math.pow(x/xc, gm) : 1;
+    const bU = Math.min(R/r / Vc, b < 0.01 ? 0.01 : b);
+    return R/r*(1-r2) + bU*Vc*r2;
+  });
+  makeChart('lcc-chart', betas.map(v=>(v*100).toFixed(0)+'%'), [{
+    label:'CL^G value', data:CLs, borderColor:'#2aab8f', backgroundColor:'rgba(42,171,143,0.08)',
+    tension:0.35, pointRadius:0, fill:true
+  }], { xLabel:'Conversion rate β', yLabel:'LCC value' });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   DCLCP CALCULATION
+══════════════════════════════════════════════════════════════ */
+function calcDCLCP() {
+  const x = g('dc-x'), R = g('dc-R'), r = g('dc-r')/100,
+        ax = g('dc-ax'), sx = g('dc-sx'), theta = g('dc-theta'),
+        tau = g('dc-tau'), beta = g('dc-beta'), phi = g('dc-phi'),
+        MT = g('dc-MT'), as_v = g('dc-as'), k = g('dc-k')/100,
+        T  = g('dc-T'), w = g('dc-w');
+
+  if (r <= ax/100) { showWarn('dc-warn','Error: r must be greater than αₓ.'); return; }
+  if (k <= 0) { showWarn('dc-warn','WACC k must be positive.'); return; }
+  hideWarn('dc-warn');
+
+  const gm = gamma(ax, sx, r);
+  if (!gm || gm >= 0) { showWarn('dc-warn','γ⁻ must be negative — adjust parameters.'); return; }
+
+  const a   = ax/100;
+  const xd  = gm/(gm-1) * (r - a)/r * R/(1 + theta/100);
+  const xc  = (r - a)/r * R/(1 - tau/100) / ((1 + theta/100)*phi);
+  const ATd = x * (as_v/100) / k;   // ← fixed: as_v already in %, divide by 100
+  const Vc  = firmValue(xc, ax, r, tau, theta);
+  const betaEff = Math.min(R/r / Vc, beta);
+  const discMT  = MT / Math.pow(1+r, T);
+
+  const stochD = x > xd ? Math.pow(x/xd, gm) : 1;
+  const stochC = x > xc ? Math.pow(x/xc, gm) : 1;
+  const base   = discMT + R/r;
+
+  const CL1    = base*(1-stochD) + betaEff*Vc*stochC;
+  const CL0    = base*(1-stochD) + ATd*stochD;
+  const Ed_base= (1-tau/100)*((1+theta/100)*x/(r-a) - R/r - discMT);
+  const Ed_adj = (1-tau/100)*((1+theta/100)*xd/(r-a) - R/r - discMT)*stochD;
+  const EdVal  = Ed_base - Ed_adj + (1-betaEff)*Vc*stochC;
+  const Vt     = firmValue(x, ax, r, tau, theta) + tau*(R/r + discMT)*(1-stochD);
+
+  document.getElementById('dc-gm').textContent  = fmtN(gm, 4);
+  document.getElementById('dc-xd').textContent  = fmtN(xd);
+  document.getElementById('dc-xc').textContent  = fmtN(xc);
+  document.getElementById('dc-ATd').textContent = fmtN(ATd);
+  document.getElementById('dc-CL1').textContent = fmtN(CL1);
+  document.getElementById('dc-CL0').textContent = fmtN(CL0);
+  document.getElementById('dc-Ed').textContent  = fmtN(Math.max(0, EdVal));
+  document.getElementById('dc-Vt').textContent  = fmtN(Vt);
+  document.getElementById('dc-results').style.display = 'grid';
+  document.getElementById('dc-formula').style.display = 'block';
+
+  const best = CL1 >= CL0 ? 'exercise the convertible option (π=1)' : 'sell the asset on the market (π=0)';
+  document.getElementById('dc-interp').innerHTML =
+    `<strong>Interpretation:</strong> The lessor's optimal choice at default is to <strong>${best}</strong>.
+    DCLCP value with conversion (${fmtN(CL1)}) vs. market sale (${fmtN(CL0)}).
+    Asset market price at default A_Td = ${fmtN(ATd)}. Conv. threshold x_c = ${fmtN(xc)}, default threshold x_d = ${fmtN(xd)}.
+    A higher β always favours exercising the convertible option.`;
+  document.getElementById('dc-interp').style.display = 'block';
+  document.getElementById('dc-export').style.display = '';
+
+  lastResults['dc'] = { 'γ⁻': fmtN(gm,4), 'x_d': fmtN(xd), 'x_c': fmtN(xc),
+    'A_Td': fmtN(ATd), 'DCLCP π=1': fmtN(CL1), 'DCLCP π=0': fmtN(CL0),
+    'Equity': fmtN(Math.max(0,EdVal)), 'Firm value': fmtN(Vt) };
+
+  const xs2  = Array.from({length:40}, (_,i) => Math.max(xd*0.6, xd + i/39*(x*2.5 - xd)));
+  const CL1s = xs2.map(xi => {
+    const sd = xi>xd ? Math.pow(xi/xd,gm) : 1;
+    const sc = xi>xc ? Math.pow(xi/xc,gm) : 1;
+    return base*(1-sd) + betaEff*Vc*sc;
+  });
+  const CL0s = xs2.map(xi => {
+    const sd   = xi>xd ? Math.pow(xi/xd,gm) : 1;
+    const ATdi = xi*(as_v/100)/k;     // ← consistent fix
+    return base*(1-sd) + ATdi*sd;
+  });
+  makeChart('dc-chart', xs2.map(v=>v.toFixed(0)), [
+    { label:'DCLCP exercise (π=1)', data:CL1s, borderColor:'#c9a84c', tension:0.35, pointRadius:0 },
+    { label:'DCLCP sell (π=0)',     data:CL0s, borderColor:'#d85a30', borderDash:[5,3], tension:0.35, pointRadius:0 }
+  ], { xLabel:'Cash flow x', yLabel:'Contract value' });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARE CALCULATION  — BUG FIX: as_r/100 applied consistently
+══════════════════════════════════════════════════════════════ */
+function calcCompare() {
+  const x = g('cmp-x'), R = g('cmp-R'), r = g('cmp-r')/100,
+        ax = g('cmp-ax'), sx = g('cmp-sx'), theta = g('cmp-theta'),
+        tau = g('cmp-tau'), w = g('cmp-w'), beta = g('cmp-beta'),
+        phi = g('cmp-phi'), MT = g('cmp-MT'),
+        as_pct = g('cmp-as'),   // in % — divide by 100 before use
+        k      = g('cmp-k')/100,
+        s0     = g('cmp-s0'), as_ldc = g('cmp-asldc'), T = g('cmp-T');
+
+  if (r <= ax/100) { showWarn('cmp-warn','Error: r must be greater than αₓ.'); return; }
+  hideWarn('cmp-warn');
+
+  const gm = gamma(ax, sx, r), a = ax/100;
+  const xd = gm/(gm-1) * (r-a)/r * R/(1+theta/100);
+  const xc = (r-a)/r * R/(1-tau/100) / ((1+theta/100)*phi);
+  const Vc = firmValue(xc, ax, r, tau, theta);
+  const betaEff = Math.min(R/r / Vc, beta);
+  const Y_TD = Y_val(s0, r, as_ldc, T);
+  const rec  = (1-w)*Y_TD;
+
+  function getLd(xi) {
+    if (xi <= xd) return rec;
+    const rat = Math.pow(xi/xd, gm);
+    return R/r*(1-rat) + rec*rat;
+  }
+  function getCL(xi) {
+    const rat = xi>xc ? Math.pow(xi/xc,gm) : 1;
+    return R/r*(1-rat) + betaEff*Vc*rat;
+  }
+  function getDC1(xi) {
+    const sd = xi>xd ? Math.pow(xi/xd,gm) : 1;
+    const sc = xi>xc ? Math.pow(xi/xc,gm) : 1;
+    return (MT/Math.pow(1+r,T) + R/r)*(1-sd) + betaEff*Vc*sc;
+  }
+  function getDC0(xi) {
+    const sd    = xi>xd ? Math.pow(xi/xd,gm) : 1;
+    const ATdi  = xi*(as_pct/100)/k;    // ← BUG FIX: was xi*as_pct/k (missing /100)
+    return (MT/Math.pow(1+r,T) + R/r)*(1-sd) + ATdi*sd;
+  }
+
+  document.getElementById('cmp-Ld').textContent  = fmtN(getLd(x));
+  document.getElementById('cmp-CL').textContent  = fmtN(getCL(x));
+  document.getElementById('cmp-DC1').textContent = fmtN(getDC1(x));
+  document.getElementById('cmp-DC0').textContent = fmtN(getDC0(x));
+  document.getElementById('cmp-xd').textContent  = fmtN(xd);
+  document.getElementById('cmp-xc').textContent  = fmtN(xc);
+  document.getElementById('cmp-results').style.display = 'grid';
+  document.getElementById('cmp-export').style.display  = '';
+
+  const vals = [getLd(x), getCL(x), getDC1(x)];
+  const best = ['LDC','LCC','DCLCP (exercise)'][vals.indexOf(Math.max(...vals))];
+  document.getElementById('cmp-interp').innerHTML =
+    `<strong>Ranking at x₀ = ${x}:</strong>
+     DCLCP (exercise) = ${fmtN(getDC1(x))} · LCC = ${fmtN(getCL(x))} · LDC = ${fmtN(getLd(x))}.
+     Highest value: <strong>${best}</strong>.
+     DCLCP dominates when the embedded option (conversion vs. market sale) is valuable.
+     Default threshold x_d = ${fmtN(xd)}; conversion threshold x_c = ${fmtN(xc)}.`;
+  document.getElementById('cmp-interp').style.display = 'block';
+
+  lastResults['cmp'] = { 'LDC': fmtN(getLd(x)), 'LCC': fmtN(getCL(x)),
+    'DCLCP π=1': fmtN(getDC1(x)), 'DCLCP π=0': fmtN(getDC0(x)),
+    'x_d': fmtN(xd), 'x_c': fmtN(xc) };
+
+  const xmin = Math.max(1, xd*0.5);
+  const xs   = Array.from({length:50}, (_,i) => xmin + i/49*(x*3 - xmin));
+  makeChart('cmp-chart', xs.map(v=>v.toFixed(0)), [
+    { label:'LDC',              data:xs.map(getLd),  borderColor:'#637a95', tension:0.35, pointRadius:0 },
+    { label:'LCC',              data:xs.map(getCL),  borderColor:'#2aab8f', tension:0.35, pointRadius:0 },
+    { label:'DCLCP (exercise)', data:xs.map(getDC1), borderColor:'#c9a84c', tension:0.35, pointRadius:0 },
+    { label:'DCLCP (sell)',     data:xs.map(getDC0), borderColor:'#d85a30', borderDash:[5,3], tension:0.35, pointRadius:0 }
+  ], { xLabel:'Cash flow x', yLabel:'Contract value' });
+}
+</script>
+</body>
+</html>
